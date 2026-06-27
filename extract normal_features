@@ -1,0 +1,74 @@
+import cv2
+import numpy as np
+import os
+
+video_folder = r"C:\Users\Jnanendravarma927\OneDrive\Desktop\videos\normal"
+
+SEQ_LEN = 5
+all_sequences = []
+
+for video_file in os.listdir(video_folder):
+
+    print("Processing:", video_file)
+
+    cap = cv2.VideoCapture(os.path.join(video_folder, video_file))
+    features = []
+
+    fgbg = cv2.createBackgroundSubtractorMOG2()
+
+    frame_count = 0
+
+    while True:
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        frame_count += 1
+        if frame_count % 5 != 0:
+            continue
+
+        fgmask = fgbg.apply(frame)
+
+        contours, _ = cv2.findContours(
+            fgmask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+
+        if len(contours) > 0:
+            c = max(contours, key=cv2.contourArea)
+
+            if cv2.contourArea(c) > 500:
+                x, y, w, h = cv2.boundingRect(c)
+
+                cx = (x + x + w) / 2
+                cy = (y + y + h) / 2
+                area = w * h
+
+                if len(features) > 0:
+                    prev = features[-1][:2]
+                    speed = np.linalg.norm(
+                        np.array([cx, cy]) - np.array(prev)
+                    )
+                else:
+                    speed = 0
+
+                norm_cx = cx / frame.shape[1]
+                norm_cy = cy / frame.shape[0]
+                norm_area = area / (frame.shape[0] * frame.shape[1])
+                norm_speed = speed / 100
+
+                features.append([norm_cx, norm_cy, norm_speed, norm_area])
+
+    cap.release()
+
+    print("Frames collected:", len(features))
+
+    if len(features) >= SEQ_LEN:
+        for i in range(len(features) - SEQ_LEN):
+            all_sequences.append(features[i:i+SEQ_LEN])
+
+print("Total sequences:", len(all_sequences))
+
+normal_data = np.array(all_sequences)
+np.save("normal_features.npy", normal_data)
+
+print("Final shape:", normal_data.shape)

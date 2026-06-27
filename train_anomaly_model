@@ -1,0 +1,50 @@
+import numpy as np
+import tensorflow as tf
+from tensorflow.keras.models import Model
+from tensorflow.keras.layers import Input, LSTM, RepeatVector
+normal_data = np.load("normal_features.npy")
+
+print("Dataset shape:", normal_data.shape)
+SEQ_LEN = normal_data.shape[1]      # should be 5
+FEATURE_DIM = normal_data.shape[2] # should be 4
+
+print("Sequence length:", SEQ_LEN)
+print("Feature dimension:", FEATURE_DIM)
+inputs = Input(shape=(SEQ_LEN, FEATURE_DIM))
+
+# Encoder
+encoded = LSTM(32, activation='relu')(inputs)
+
+# Decoder
+decoded = RepeatVector(SEQ_LEN)(encoded)
+decoded = LSTM(FEATURE_DIM, activation='relu', return_sequences=True)(decoded)
+
+model = Model(inputs, decoded)
+
+model.compile(
+    optimizer='adam',
+    loss='mse'
+)
+
+model.summary()
+history = model.fit(
+    normal_data,
+    normal_data,
+    epochs=50,
+    batch_size=16,
+    validation_split=0.1,
+    verbose=1
+)
+model.save("anomaly_model.h5")
+print("Model saved successfully.")
+reconstructions = model.predict(normal_data)
+mse = np.mean(np.square(normal_data - reconstructions), axis=(1,2))
+
+print("Min error:", np.min(mse))
+print("Max error:", np.max(mse))
+print("Mean error:", np.mean(mse))
+import numpy as np
+
+print("Percentile 90:", np.percentile(mse, 90))
+print("Percentile 95:", np.percentile(mse, 95))
+print("Percentile 99:", np.percentile(mse, 99))
